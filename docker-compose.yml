@@ -1,0 +1,222 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: resumepro-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-resumepro}
+      POSTGRES_USER: ${POSTGRES_USER:-resumepro}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-resumepro_secret}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-resumepro} -d ${POSTGRES_DB:-resumepro}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - resumepro-net
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    container_name: resumepro-valkey
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - resumepro-net
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: resumepro-keycloak
+    restart: unless-stopped
+    command: start-dev --import-realm
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-resumepro}?currentSchema=keycloak
+      KC_DB_USERNAME: ${POSTGRES_USER:-resumepro}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-resumepro_secret}
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin_secret}
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./infra/keycloak/realm-resumepro.json:/opt/keycloak/data/import/realm-resumepro.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - resumepro-net
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: resumepro-qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - resumepro-net
+
+  seaweedfs-master:
+    image: chrislusf/seaweedfs:latest
+    container_name: resumepro-seaweedfs-master
+    restart: unless-stopped
+    command: "master -ip=seaweedfs-master -port=9333"
+    ports:
+      - "9333:9333"
+    volumes:
+      - seaweedfs_master_data:/data
+    networks:
+      - resumepro-net
+
+  seaweedfs-volume:
+    image: chrislusf/seaweedfs:latest
+    container_name: resumepro-seaweedfs-volume
+    restart: unless-stopped
+    command: "volume -mserver=seaweedfs-master:9333 -port=8080"
+    depends_on:
+      - seaweedfs-master
+    volumes:
+      - seaweedfs_volume_data:/data
+    networks:
+      - resumepro-net
+
+  seaweedfs-filer:
+    image: chrislusf/seaweedfs:latest
+    container_name: resumepro-seaweedfs-filer
+    restart: unless-stopped
+    command: "filer -master=seaweedfs-master:9333 -s3"
+    ports:
+      - "8888:8888"
+      - "8333:8333"
+    depends_on:
+      - seaweedfs-master
+      - seaweedfs-volume
+    networks:
+      - resumepro-net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: resumepro-backend
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-resumepro}
+      DB_USER: ${POSTGRES_USER:-resumepro}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-resumepro_secret}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://keycloak:8080/realms/resumepro}
+      AI_ENABLED: ${AI_ENABLED:-false}
+      QDRANT_HOST: qdrant
+      QDRANT_PORT: 6333
+      SEAWEEDFS_S3_ENDPOINT: http://seaweedfs-filer:8333
+      VALKEY_HOST: valkey
+      VALKEY_PORT: 6379
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      seaweedfs-filer:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks:
+      - resumepro-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: resumepro-frontend
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
+      NEXT_PUBLIC_KEYCLOAK_URL: ${NEXT_PUBLIC_KEYCLOAK_URL:-http://localhost:8180}
+      NEXT_PUBLIC_KEYCLOAK_REALM: resumepro
+      NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: resumepro-web
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - resumepro-net
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: resumepro-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - resumepro-net
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: resumepro-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - resumepro-net
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: resumepro-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin_secret}
+    ports:
+      - "3001:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - resumepro-net
+
+volumes:
+  postgres_data:
+  valkey_data:
+  qdrant_data:
+  seaweedfs_master_data:
+  seaweedfs_volume_data:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  resumepro-net:
+    driver: bridge

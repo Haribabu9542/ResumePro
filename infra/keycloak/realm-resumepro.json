@@ -1,0 +1,35 @@
+{
+  "realm": "resumepro",
+  "enabled": true,
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "verifyEmail": true,
+  "resetPasswordAllowed": true,
+  "loginWithEmailAllowed": true,
+  "roles": {
+    "realm": [
+      { "name": "ROLE_USER", "description": "Standard ResumePro AI user" },
+      { "name": "ROLE_ADMIN", "description": "Platform administrator" },
+      { "name": "ROLE_SUPER_ADMIN", "description": "Super administrator with system config access" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "resumepro-web",
+      "name": "ResumePro AI Web Application",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:3000/*",
+        "http://localhost/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000",
+        "http://localhost"
+      ],
+      "protocol": "openid-connect"
+    }
+  ]
+}
