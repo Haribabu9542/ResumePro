@@ -1,6 +1,10 @@
 package com.resumepro.exception;
 
+import com.resumepro.ai.AiUnavailableException;
+import com.resumepro.ai.RateLimitException;
+import com.resumepro.ai.provider.AiException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -24,6 +28,24 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> handleBadRequest(IllegalArgumentException ex) {
         return build(HttpStatus.BAD_REQUEST, ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(AiUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> handleAiUnavailable(AiUnavailableException ex) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), null);
+    }
+
+    @ExceptionHandler(AiException.class)
+    public ResponseEntity<Map<String, Object>> handleAiProviderFailure(AiException ex) {
+        return build(HttpStatus.BAD_GATEWAY, "The configured AI provider could not complete the request.", null);
+    }
+
+    @ExceptionHandler(RateLimitException.class)
+    public ResponseEntity<Map<String, Object>> handleRateLimit(RateLimitException ex) {
+        Map<String, Object> body = build(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), null).getBody();
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("Retry-After", Integer.toString(ex.retryAfterSeconds()));
+        return new ResponseEntity<>(body, headers, HttpStatus.TOO_MANY_REQUESTS);
     }
 
     @ExceptionHandler(Exception.class)

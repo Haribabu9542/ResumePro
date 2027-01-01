@@ -23,6 +23,7 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/resumepro}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/resumepro/protocol/openid-connect/certs}
   servlet:
     multipart:
       max-file-size: 10MB
@@ -30,7 +31,89 @@ spring:
 
 resumepro:
   ai:
-    enabled: ${AI_ENABLED:false}
+    enabled: ${AI_ENABLED:true}
+    default-model: ${AI_DEFAULT_MODEL:}
+    fallback-chain: ${AI_FALLBACK_CHAIN:}
+    max-prompt-chars: ${AI_MAX_PROMPT_CHARS:8000}
+    timeout-ms: ${AI_TIMEOUT_MS:60000}
+    max-retries: ${AI_MAX_RETRIES:2}
+    rate-limit:
+      requests-per-hour: ${AI_REQUESTS_PER_HOUR:60}
+      requests-per-hour-anonymous: ${AI_REQUESTS_PER_HOUR_ANONYMOUS:10}
+    providers:
+      openai:
+        api-key: ${OPENAI_API_KEY:}
+        base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+        models:
+          - id: ${OPENAI_MODEL:}
+            display-name: ${OPENAI_MODEL_DISPLAY_NAME:OpenAI model}
+            context-window: ${OPENAI_MODEL_CONTEXT_WINDOW:128000}
+            max-output-tokens: ${OPENAI_MODEL_MAX_OUTPUT_TOKENS:4096}
+            streaming: ${OPENAI_MODEL_STREAMING:true}
+            json-mode: ${OPENAI_MODEL_JSON_MODE:true}
+            input-price-per-million: ${OPENAI_INPUT_PRICE_PER_MILLION:0}
+            output-price-per-million: ${OPENAI_OUTPUT_PRICE_PER_MILLION:0}
+      anthropic:
+        api-key: ${ANTHROPIC_API_KEY:}
+        base-url: ${ANTHROPIC_BASE_URL:https://api.anthropic.com}
+        models:
+          - id: ${ANTHROPIC_MODEL:}
+            display-name: ${ANTHROPIC_MODEL_DISPLAY_NAME:Anthropic model}
+            context-window: ${ANTHROPIC_MODEL_CONTEXT_WINDOW:200000}
+            max-output-tokens: ${ANTHROPIC_MODEL_MAX_OUTPUT_TOKENS:4096}
+            streaming: ${ANTHROPIC_MODEL_STREAMING:true}
+            json-mode: ${ANTHROPIC_MODEL_JSON_MODE:true}
+            input-price-per-million: ${ANTHROPIC_INPUT_PRICE_PER_MILLION:0}
+            output-price-per-million: ${ANTHROPIC_OUTPUT_PRICE_PER_MILLION:0}
+      gemini:
+        api-key: ${GEMINI_API_KEY:}
+        base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com}
+        models:
+          - id: ${GEMINI_MODEL:}
+            display-name: ${GEMINI_MODEL_DISPLAY_NAME:Gemini model}
+            context-window: ${GEMINI_MODEL_CONTEXT_WINDOW:1000000}
+            max-output-tokens: ${GEMINI_MODEL_MAX_OUTPUT_TOKENS:4096}
+            streaming: ${GEMINI_MODEL_STREAMING:true}
+            json-mode: ${GEMINI_MODEL_JSON_MODE:true}
+            input-price-per-million: ${GEMINI_INPUT_PRICE_PER_MILLION:0}
+            output-price-per-million: ${GEMINI_OUTPUT_PRICE_PER_MILLION:0}
+      deepseek:
+        api-key: ${DEEPSEEK_API_KEY:}
+        base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+        models:
+          - id: ${DEEPSEEK_MODEL:}
+            display-name: ${DEEPSEEK_MODEL_DISPLAY_NAME:DeepSeek model}
+            context-window: ${DEEPSEEK_MODEL_CONTEXT_WINDOW:128000}
+            max-output-tokens: ${DEEPSEEK_MODEL_MAX_OUTPUT_TOKENS:4096}
+            streaming: ${DEEPSEEK_MODEL_STREAMING:true}
+            json-mode: ${DEEPSEEK_MODEL_JSON_MODE:true}
+            input-price-per-million: ${DEEPSEEK_INPUT_PRICE_PER_MILLION:0}
+            output-price-per-million: ${DEEPSEEK_OUTPUT_PRICE_PER_MILLION:0}
+      groq:
+        api-key: ${GROQ_API_KEY:}
+        base-url: ${GROQ_BASE_URL:https://api.groq.com/openai/v1}
+        models:
+          - id: ${GROQ_MODEL:}
+            display-name: ${GROQ_MODEL_DISPLAY_NAME:Groq model}
+            context-window: ${GROQ_MODEL_CONTEXT_WINDOW:128000}
+            max-output-tokens: ${GROQ_MODEL_MAX_OUTPUT_TOKENS:4096}
+            streaming: ${GROQ_MODEL_STREAMING:true}
+            json-mode: ${GROQ_MODEL_JSON_MODE:true}
+            input-price-per-million: ${GROQ_INPUT_PRICE_PER_MILLION:0}
+            output-price-per-million: ${GROQ_OUTPUT_PRICE_PER_MILLION:0}
+      ollama:
+        enabled: ${AI_OLLAMA_ENABLED:false}
+        auto-enable-with-key: false
+        base-url: ${OLLAMA_BASE_URL:http://localhost:11434/v1}
+        models:
+          - id: ${OLLAMA_MODEL:}
+            display-name: ${OLLAMA_MODEL_DISPLAY_NAME:Local Ollama model}
+            context-window: ${OLLAMA_MODEL_CONTEXT_WINDOW:32768}
+            max-output-tokens: ${OLLAMA_MODEL_MAX_OUTPUT_TOKENS:4096}
+            streaming: ${OLLAMA_MODEL_STREAMING:true}
+            json-mode: ${OLLAMA_MODEL_JSON_MODE:true}
+            input-price-per-million: 0
+            output-price-per-million: 0
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
   storage:

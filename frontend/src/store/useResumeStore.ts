@@ -21,10 +21,32 @@ interface ResumeStore {
 }
 
 const initialResume: Resume = {
-  ...SAMPLE_RESUMES[0],
   id: "resume-default-1",
-  title: "My Software Engineer Resume",
+  title: "Untitled Resume",
   updatedAt: new Date().toISOString().slice(0, 10),
+  templateId: "modern-professional",
+  archived: false,
+  personal: {
+    fullName: "",
+    jobTitle: "",
+    email: "",
+    phone: "",
+    city: "",
+    country: "",
+    linkedin: "",
+    github: "",
+    portfolio: "",
+  },
+  summary: "",
+  experiences: [],
+  educations: [],
+  skills: [],
+  projects: [],
+  certifications: [],
+  achievements: [],
+  languages: [],
+  sectionOrder: ["summary", "experience", "education", "skills", "projects", "certifications", "achievements", "languages"],
+  style: { accentColor: "#2563eb", fontFamily: "sans", spacing: "normal" },
 };
 
 export const useResumeStore = create<ResumeStore>()(
